@@ -12,7 +12,7 @@ body:
     id: app-version
     attributes:
       label: App version or commit
-      placeholder: "0.2.3 / commit SHA / development build"
+      placeholder: "0.3.0 / commit SHA / development build"
     validations:
       required: true
   - type: input
