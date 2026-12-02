@@ -7,10 +7,16 @@ Sense Electron, Chromium inclòs, Node resident ni framework de frontend.
 
 ## Ús
 
-- **Anell exterior:** quota restant de 5 hores. **Interior:** quota setmanal restant.
-- La tooltip i les barres i percentatges del panell mostren la **quota utilitzada**,
-  amb el temps fins al restabliment. El panell no mostra cercles de quota:
-  només els anells de la safata representen la quota restant.
+- **Arcs superiors, més curts:** límit de 5 hores. **Inferiors, més llargs:** setmanal.
+  Les dues meitats queden separades per un espai visible.
+- Cada meitat té un **arc gruixut de quota** i un **arc fi de temps fins al reset**.
+- El selector **Restant / Utilitzat** de la capçalera canvia coherentment els arcs
+  de quota, les barres, els percentatges i els títols del panell i de la tooltip.
+  Es desa immediatament i el mode inicial és Utilitzat.
+- El temps sempre representa quant falta per al reset, independentment del mode.
+- Un **punt vermell central** indica que algun límit conegut té la quota restant
+  esgotada. Un 0% utilitzat no activa aquest avís. Un punt ambre indica dades
+  antigues o desconegudes, sense inventar un zero ni un restabliment.
 - Clic a la icona: panell. Clic dret: menú natiu.
 - Tres pestanyes: **Consum, Configuració i Activitat**.
 - Finestra compacta de 460 × 600 punts, ajustada a l’àrea útil del monitor i al DPI.
@@ -28,6 +34,7 @@ i els esdeveniments històrics importats, poden conservar el seu idioma original
 ### Configuració
 
 - Idioma.
+- Restant / Utilitzat, des de la capçalera i independent de la resta de canvis pendents.
 - Enviar un prompt mínim cada 5 hores.
 - Iniciar amb la sessió (només en versions compilades).
 - **Opcions avançades:** model i ruta absoluta opcional de l’executable de Codex.
@@ -47,6 +54,8 @@ El procés resident només manté el nucli Rust, dos treballadors asíncrons,
 temporitzadors i l’estat. El webview es crea en obrir el panell i es **destrueix**
 en tancar-lo. No hi ha animacions ni bucles de consulta contínua.
 Codex només s’executa durant les operacions i després es tanca.
+La icona es redibuixa una vegada per minut per actualitzar els arcs de temps,
+sense animacions ni consultes addicionals a Codex. Les quotes es llegeixen cada 5 minuts.
 «Surt», al menú de safata, tanca tota l’app.
 
 Les peticions es programen cada 5 hores des de l’inici de l’últim intent, fins i tot

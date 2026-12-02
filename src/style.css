@@ -22,7 +22,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 #app { height: 100%; display: grid; grid-template-rows: 42px 35px minmax(0, 1fr) 22px 14px; gap: 9px; padding: 15px 18px 11px; }
 .header, .row, .facts div, footer, .toggle, .pagination { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
 .header { justify-content: flex-start; gap: 10px; }
-.brand-mark { color: var(--mint); font-size: 36px; line-height: 1; }
+.brand-copy { min-width: 0; }
+.brand-copy h1, .brand-copy p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.display-mode { display: flex; flex-shrink: 0; gap: 2px; margin-left: auto; padding: 2px; border: 1px solid var(--line); border-radius: 7px; background: #19231d; }
+.display-mode button { background: none; border: 0; border-radius: 4px; padding: 5px 6px; color: var(--muted); font-size: 9px; white-space: nowrap; }
+.display-mode button[aria-pressed="true"] { background: #2b3f32; color: #dafff0; }
+.brand-mark { flex: 0 0 auto; width: 30px; height: 30px; background: url("./logo.svg") center / contain no-repeat; }
 h1 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -.45px; }
 .header p { color: var(--muted); font-size: 10px; margin: 3px 0 0; }
 h2 { margin: 0; font-size: 12px; font-weight: 650; }
@@ -95,7 +100,7 @@ dialog p { font-size: 12px; color: #c4d3c9; line-height: 1.6; margin: 15px 0 20p
 @media (max-height: 599px) {
   #app { padding: 6px 15px; gap: 3px; grid-template-rows: 35px 31px minmax(0, 1fr) 17px 12px; }
   .header p { display: none; }
-  .header .brand-mark { font-size: 30px; }
+  .header .brand-mark { width: 26px; height: 26px; }
   .usage { gap: 4px; }
   .card { padding: 8px 11px; }
   .quota-rows { gap: 4px; margin: 0; }

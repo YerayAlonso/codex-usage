@@ -2,11 +2,12 @@ import { invoke } from "@tauri-apps/api/core";
 import { version } from "../package.json";
 import { listen } from "@tauri-apps/api/event";
 import { countdown, escapeHtml as html, stale } from "./format.js";
-import { quotaMarkup } from "./quota.js";
+import { quotaMarkup, quotaTitle } from "./quota.js";
 import { language, languages, message, resolveLanguage, setLanguage, t } from "./i18n";
 import "./style.css";
 
-type Settings = { automation: boolean; model: string; codexPath: string; language: string };
+type DisplayMode = "remaining" | "used";
+type Settings = { automation: boolean; model: string; codexPath: string; language: string; displayMode: DisplayMode };
 type Usage = {
   windows: { used: number; minutes: number; resetsAt: number }[];
   credits: number | null; expiresAt: number | null; accountId: string | null; updatedAt: number;
@@ -22,9 +23,10 @@ const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElem
 const btn = (id: string) => el<HTMLButtonElement>(id);
 const input = (id: string) => el<HTMLInputElement>(id);
 let state: Snapshot | undefined;
-let draft: Settings = { automation: false, model: "gpt-6-luna", codexPath: "", language: "auto" };
+let draft: Settings = { automation: false, model: "gpt-6-luna", codexPath: "", language: "auto", displayMode: "used" };
 let dirty = false;
 let localBusy = false;
+let modePending = false;
 let view: View = "usage";
 let logPage = 0;
 let notice = "";
@@ -33,6 +35,7 @@ let detailText = "";
 let detailPage = 0;
 let detailChunks: string[] = [];
 const isNative = "__TAURI_INTERNALS__" in window;
+const displayMode = (): DisplayMode => state?.settings.displayMode ?? "used";
 
 function date(timestamp: number | null) {
   if (!timestamp) return t("neverRun");
@@ -55,14 +58,19 @@ function renderStatus() {
 }
 function shell() {
   root.innerHTML = `
-    <header class="header"><span class="brand-mark" aria-hidden="true">◎</span><div><h1>Codex Usage</h1><p>${html(t("tagline"))}</p></div></header>
+    <header class="header"><span class="brand-mark" aria-hidden="true"></span><div class="brand-copy"><h1>Codex Usage</h1><p>${html(t("tagline"))}</p></div>
+      <div class="display-mode" role="group" aria-label="${html(t("displayMode"))}" title="${html(t("displayModeHint"))}">
+        <button id="mode-remaining" type="button" aria-pressed="${displayMode() === "remaining"}">${html(t("mode.remaining"))}</button>
+        <button id="mode-used" type="button" aria-pressed="${displayMode() === "used"}">${html(t("mode.used"))}</button>
+      </div>
+    </header>
     <nav class="tabs" role="tablist" aria-label="Codex Usage">
       ${(["usage", "settings", "activity"] as const).map((item) => `<button id="tab-${item}" role="tab" aria-controls="view-${item}" aria-selected="${view === item}" tabindex="${view === item ? 0 : -1}">${html(t(`${item}Tab`))}</button>`).join("")}
     </nav>
     <div class="views">
       <section id="view-usage" class="view usage" role="tabpanel" aria-labelledby="tab-usage" ${view !== "usage" ? "hidden" : ""}>
         <section class="card quota-card">
-          <div class="row"><h2>${html(t("usedQuota"))}</h2><button id="refresh" class="text-button">↻ ${html(t("refresh"))}</button></div>
+          <div class="row"><h2 id="quota-heading">${html(t(quotaTitle(displayMode())))}</h2><button id="refresh" class="text-button">↻ ${html(t("refresh"))}</button></div>
           <div id="quota"></div><p id="updated" class="caption"></p>
         </section>
         <section class="card cycle-card">
@@ -112,7 +120,8 @@ function shell() {
 function renderQuota() {
   const usage = state?.usage;
   const old = stale(usage, state?.error);
-  el("quota").innerHTML = quotaMarkup(usage, { translate: t, locale: language(), resetTime: duration });
+  el("quota-heading").textContent = t(quotaTitle(displayMode()));
+  el("quota").innerHTML = quotaMarkup(usage, { translate: t, locale: language(), resetTime: duration, mode: displayMode() });
   el("quota").classList.toggle("stale", old);
   el("updated").textContent = usage ? `${old ? `${t("stale")} · ` : ""}${t("updated", { time: date(usage.updatedAt) })}` : t("neverUpdated");
   el("updated").classList.toggle("warning", old);
@@ -134,6 +143,10 @@ function renderActivity() {
 }
 function render() {
   renderQuota();
+  for (const mode of ["remaining", "used"] as const) {
+    btn(`mode-${mode}`).setAttribute("aria-pressed", String(mode === displayMode()));
+    btn(`mode-${mode}`).disabled = !state || !isNative || localBusy || modePending;
+  }
   const busy = localBusy || !!state?.busy || !isNative;
   el("cycle-badge").textContent = state?.busy ?? t(state?.settings.automation ? "active" : "paused");
   el("cycle-badge").classList.toggle("active", !!state?.settings.automation);
@@ -161,11 +174,27 @@ function render() {
   renderStatus();
 }
 function acceptState(snapshot: Snapshot) {
-  state = snapshot;
-  if (!dirty) draft = { ...snapshot.settings };
+  state = { ...snapshot, settings: { ...snapshot.settings, displayMode: snapshot.settings.displayMode ?? "used" } };
+  if (!dirty) draft = { ...state.settings };
+  else draft.displayMode = state.settings.displayMode;
   const next = resolveLanguage(dirty ? (draft.language === "auto" ? navigator.language : draft.language) : snapshot.locale);
   if (language() !== next) { notice = ""; setLanguage(next); shell(); }
   render();
+}
+async function changeDisplayMode(mode: DisplayMode) {
+  if (!state || !isNative || modePending || localBusy || displayMode() === mode) return;
+  modePending = true;
+  render();
+  try {
+    // Independent command: never submit unsaved model, language, or automation edits.
+    await invoke("set_display_mode", { mode });
+    acceptState(await invoke<Snapshot>("get_state"));
+  } catch (error) {
+    notify(error, true);
+  } finally {
+    modePending = false;
+    render();
+  }
 }
 async function action(command: string, args?: Record<string, unknown>, success?: string) {
   if (localBusy || state?.busy || !isNative) return false;
@@ -234,6 +263,8 @@ function switchView(next: View, focus = false) {
   if (focus) btn(`tab-${next}`).focus();
 }
 function bind() {
+  btn("mode-remaining").onclick = () => void changeDisplayMode("remaining");
+  btn("mode-used").onclick = () => void changeDisplayMode("used");
   const views: View[] = ["usage", "settings", "activity"];
   for (const name of views) {
     btn(`tab-${name}`).onclick = () => switchView(name);
@@ -262,7 +293,7 @@ function bind() {
   btn("detail-close").onclick = () => el<HTMLDialogElement>("detail").close();
   el("settings").oninput = () => {
     dirty = true;
-    draft = { language: el<HTMLSelectElement>("language").value, automation: input("automation").checked, model: input("model").value, codexPath: input("codex-path").value };
+    draft = { language: el<HTMLSelectElement>("language").value, automation: input("automation").checked, model: input("model").value, codexPath: input("codex-path").value, displayMode: displayMode() };
   };
   el<HTMLSelectElement>("language").onchange = () => {
     notice = "";

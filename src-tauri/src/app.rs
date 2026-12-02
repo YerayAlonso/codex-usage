@@ -1,6 +1,6 @@
 use crate::{
     codex, i18n,
-    model::{self, DiskState, LogEntry, PendingReset, Settings, Snapshot, Usage},
+    model::{self, DiskState, DisplayMode, LogEntry, PendingReset, Settings, Snapshot, Usage},
     storage::Storage,
 };
 use serde_json::json;
@@ -100,6 +100,17 @@ impl AppState {
         let snapshot = self.snapshot();
         crate::tray::update(app, &snapshot);
         let _ = app.emit("state-changed", snapshot);
+    }
+
+    pub fn change_display_mode(&self, mode: DisplayMode) -> Result<(), String> {
+        // Presentation-only: do not touch the schedule, credentials, or pending reset.
+        // The inner lock also serializes this with all other durable state writes.
+        let mut inner = self.inner.lock().unwrap();
+        let mut disk = inner.disk.clone();
+        disk.settings.display_mode = mode;
+        self.storage.save(&disk)?;
+        inner.disk = disk;
+        Ok(())
     }
 
     fn begin(&self, app: &AppHandle, operation: &str) -> Result<OwnedMutexGuard<()>, String> {
@@ -303,6 +314,17 @@ pub fn get_state(state: tauri::State<'_, Arc<AppState>>) -> Snapshot {
 }
 
 #[tauri::command]
+pub fn set_display_mode(
+    app: AppHandle,
+    state: tauri::State<'_, Arc<AppState>>,
+    mode: DisplayMode,
+) -> Result<(), String> {
+    state.change_display_mode(mode)?;
+    state.publish(&app);
+    Ok(())
+}
+
+#[tauri::command]
 pub async fn refresh_usage(
     app: AppHandle,
     state: tauri::State<'_, Arc<AppState>>,
@@ -343,7 +365,10 @@ pub fn save_settings(
         let mut inner = state.inner.lock().unwrap();
         let mut disk = inner.disk.clone();
         let was_enabled = disk.settings.automation;
+        let display_mode = disk.settings.display_mode;
         disk.settings = settings;
+        // The independently saved header toggle owns this preference.
+        disk.settings.display_mode = display_mode;
         if !disk.settings.automation {
             disk.next_prompt_at = None;
         } else if !was_enabled || disk.next_prompt_at.is_none() {
@@ -409,8 +434,14 @@ pub fn close_panel(app: AppHandle) -> Result<(), String> {
 
 pub async fn scheduler(app: AppHandle, state: Arc<AppState>) {
     let mut next_poll = 0;
+    let mut next_tray = model::now() + model::TRAY_INTERVAL;
     loop {
         let timestamp = model::now();
+        if timestamp >= next_tray {
+            // Advance reset-time arcs without a webview, network call, or animation.
+            crate::tray::update(&app, &state.snapshot());
+            next_tray = timestamp + model::TRAY_INTERVAL;
+        }
         if timestamp >= next_poll {
             let _ = state.refresh(&app).await;
             next_poll = model::now() + model::POLL_INTERVAL;
@@ -430,6 +461,7 @@ pub async fn scheduler(app: AppHandle, state: Arc<AppState>) {
         };
         let delay = next_poll
             .min(next_prompt)
+            .min(next_tray)
             .saturating_sub(timestamp)
             .clamp(15, model::POLL_INTERVAL);
         tokio::select! {
@@ -442,6 +474,35 @@ pub async fn scheduler(app: AppHandle, state: Arc<AppState>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn display_preference_persists_without_altering_schedule_or_pending_reset() {
+        let directory = std::env::temp_dir()
+            .join("opencode")
+            .join(format!("usage-mode-{}", uuid::Uuid::new_v4()));
+        let storage = Storage::new(directory.clone()).unwrap();
+        let disk = DiskState {
+            settings: Settings {
+                language: "en".into(),
+                ..Default::default()
+            },
+            next_prompt_at: Some(12345),
+            pending_reset: Some(PendingReset {
+                account_id: "test".into(),
+                key: "keep-this-key".into(),
+            }),
+            ..Default::default()
+        };
+        let state = AppState::new(storage, disk, false);
+        state.inner.lock().unwrap().busy = Some("@operation.refresh".into());
+        state.change_display_mode(DisplayMode::Remaining).unwrap();
+        let loaded = state.storage.load().unwrap();
+        assert_eq!(loaded.settings.display_mode, DisplayMode::Remaining);
+        assert_eq!(loaded.next_prompt_at, Some(12345));
+        assert_eq!(loaded.pending_reset.unwrap().key, "keep-this-key");
+        assert_eq!(state.snapshot().busy.as_deref(), Some("Reading quota…"));
+        std::fs::remove_dir_all(directory).unwrap();
+    }
 
     #[test]
     fn snapshot_localizes_errors_operations_and_persisted_activity() {

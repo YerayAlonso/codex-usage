@@ -12,6 +12,7 @@ const options = {
   outdir: "dist",
   format: "esm",
   target: "es2022",
+  loader: { ".svg": "file" },
   minify: !dev,
   sourcemap: dev,
   logLevel: "info",

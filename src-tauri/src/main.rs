@@ -3,6 +3,7 @@
 mod app;
 mod codex;
 mod i18n;
+mod indicator;
 mod model;
 mod storage;
 mod tray;
@@ -32,6 +33,7 @@ fn main() {
             app::execute_prompt,
             app::reset_quota,
             app::save_settings,
+            app::set_display_mode,
             app::set_autostart,
             app::open_logs,
             app::close_panel,

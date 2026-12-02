@@ -4,12 +4,38 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const FIVE_HOURS: u64 = 5 * 60 * 60;
 pub const POLL_INTERVAL: u64 = 5 * 60;
+pub const TRAY_INTERVAL: u64 = 60;
 
 pub fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_secs()
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DisplayMode {
+    Remaining,
+    #[default]
+    Used,
+}
+
+impl DisplayMode {
+    pub fn percent(self, used: f64) -> f64 {
+        let used = used.clamp(0.0, 100.0);
+        match self {
+            Self::Remaining => 100.0 - used,
+            Self::Used => used,
+        }
+    }
+
+    pub fn title_key(self) -> &'static str {
+        match self {
+            Self::Remaining => "remaining",
+            Self::Used => "usedQuota",
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -19,6 +45,7 @@ pub struct Settings {
     pub model: String,
     pub codex_path: String,
     pub language: String,
+    pub display_mode: DisplayMode,
 }
 
 impl Default for Settings {
@@ -28,6 +55,7 @@ impl Default for Settings {
             model: "gpt-6-luna".into(),
             codex_path: String::new(),
             language: "auto".into(),
+            display_mode: DisplayMode::Used,
         }
     }
 }
@@ -189,6 +217,26 @@ pub fn due(disk: &DiskState, timestamp: u64) -> bool {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn older_settings_default_to_used_without_losing_other_values() {
+        let settings: Settings = serde_json::from_value(json!({
+            "language": "ca", "automation": true, "model": "existing-model"
+        }))
+        .unwrap();
+        assert_eq!(settings.display_mode, DisplayMode::Used);
+        assert!(settings.automation);
+        assert_eq!(settings.model, "existing-model");
+        assert!(serde_json::from_value::<Settings>(json!({"displayMode":"invalid"})).is_err());
+    }
+
+    #[test]
+    fn display_mode_changes_percentage_not_quota_health() {
+        assert_eq!(DisplayMode::Used.percent(39.0), 39.0);
+        assert_eq!(DisplayMode::Remaining.percent(39.0), 61.0);
+        assert_eq!(DisplayMode::Remaining.percent(120.0), 0.0);
+        assert_eq!(DisplayMode::Used.percent(-1.0), 0.0);
+    }
 
     #[test]
     fn parses_actual_windows_and_clamps_percentages() {

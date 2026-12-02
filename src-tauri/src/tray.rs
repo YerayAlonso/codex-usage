@@ -11,69 +11,18 @@ use tauri::{
     AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder,
 };
 
-// Supersampled RGBA; no image codec or renderer needed in the resident process.
+// The quota/time indicator is rendered entirely in Rust.
 pub fn icon(snapshot: &Snapshot, size: u32) -> Image<'static> {
-    let timestamp = model::now();
-    let stale = snapshot.error.is_some()
-        || snapshot
-            .usage
-            .as_ref()
-            .is_none_or(|u| model::is_stale(u, timestamp));
-    let remaining = |minutes| {
-        snapshot
-            .usage
-            .as_ref()
-            .and_then(|u| u.windows.iter().find(|w| w.minutes == minutes))
-            .map(|w| 1.0 - w.used / 100.0)
-    };
-    let rings = [(0.405, remaining(300)), (0.245, remaining(10080))];
-    let mut rgba = vec![0u8; (size * size * 4) as usize];
-    for y in 0..size {
-        for x in 0..size {
-            let mut channels = [0.0_f64; 4];
-            for sy in 0..3 {
-                for sx in 0..3 {
-                    let dx = (x as f64 + (sx as f64 + 0.5) / 3.0) / size as f64 - 0.5;
-                    let dy = (y as f64 + (sy as f64 + 0.5) / 3.0) / size as f64 - 0.5;
-                    let distance = dx.hypot(dy);
-                    let angle = (dx.atan2(-dy) + std::f64::consts::TAU) % std::f64::consts::TAU;
-                    for (radius, value) in rings {
-                        if (distance - radius).abs() <= 0.047 {
-                            let color = match value {
-                                _ if stale => [155.0, 163.0, 175.0, 180.0],
-                                None => [155.0, 163.0, 175.0, 110.0],
-                                Some(left) if angle / std::f64::consts::TAU >= left => {
-                                    [135.0, 148.0, 165.0, 85.0]
-                                }
-                                Some(left) if left <= 0.1 => [251.0, 113.0, 133.0, 255.0],
-                                Some(left) if left <= 0.25 => [251.0, 191.0, 100.0, 255.0],
-                                Some(_) => [101.0, 220.0, 180.0, 255.0],
-                            };
-                            for i in 0..4 {
-                                channels[i] += color[i] / 9.0;
-                            }
-                        }
-                    }
-                    // Amber center indicates stale/error/unknown instead of fake empty quota.
-                    if stale && distance < 0.055 {
-                        for (i, channel) in [251.0, 191.0, 100.0, 255.0].iter().enumerate() {
-                            channels[i] += channel / 9.0;
-                        }
-                    }
-                }
-            }
-            let offset = ((y * size + x) * 4) as usize;
-            for i in 0..4 {
-                rgba[offset + i] = channels[i].clamp(0.0, 255.0) as u8;
-            }
-        }
-    }
-    Image::new_owned(rgba, size, size)
+    crate::indicator::render(snapshot, size, model::now())
 }
 
 pub fn tooltip(snapshot: &Snapshot) -> String {
     let locale = snapshot.locale.as_str();
-    let mut parts = vec![format!("Codex Usage · {}", i18n::text(locale, "usedQuota"))];
+    let mode = snapshot.settings.display_mode;
+    let mut parts = vec![format!(
+        "Codex Usage · {}",
+        i18n::text(locale, mode.title_key())
+    )];
     if let Some(usage) = &snapshot.usage {
         for (minutes, label) in [(300, "5 h"), (10080, "7 d")] {
             if let Some(window) = usage.windows.iter().find(|w| w.minutes == minutes) {
@@ -85,7 +34,10 @@ pub fn tooltip(snapshot: &Snapshot) -> String {
                 } else {
                     format!("{}h {}m", left / 60, left % 60)
                 };
-                parts.push(format!("{label}: {:.0}% · {reset}", window.used));
+                parts.push(format!(
+                    "{label}: {:.0}% · {reset}",
+                    mode.percent(window.used)
+                ));
             }
         }
         if model::is_stale(usage, model::now()) {
@@ -96,6 +48,9 @@ pub fn tooltip(snapshot: &Snapshot) -> String {
     }
     if snapshot.error.is_some() {
         parts.push(i18n::text(locale, "tray.error").into());
+    }
+    if crate::indicator::exhausted(snapshot, model::now()) {
+        parts.push(i18n::text(locale, "tray.exhausted").into());
     }
     if let Some(operation) = &snapshot.busy {
         parts.push(operation.clone());
@@ -352,5 +307,38 @@ mod tests {
         assert!(text.contains("7 d: 34%"));
         assert!(!text.contains("71%"));
         assert!(!text.contains("66%"));
+    }
+
+    #[test]
+    fn tooltip_remaining_mode_changes_numbers_and_title() {
+        let snapshot = Snapshot {
+            locale: "en".into(),
+            settings: Settings {
+                display_mode: model::DisplayMode::Remaining,
+                ..Default::default()
+            },
+            usage: Some(Usage {
+                windows: vec![QuotaWindow {
+                    used: 39.0,
+                    minutes: 300,
+                    resets_at: model::now() + 3600,
+                }],
+                credits: None,
+                expires_at: None,
+                account_id: None,
+                updated_at: model::now(),
+            }),
+            error: None,
+            busy: None,
+            last_prompt_at: None,
+            next_prompt_at: None,
+            pending_reset: false,
+            autostart: false,
+            logs: vec![],
+        };
+        let text = tooltip(&snapshot);
+        assert!(text.starts_with("Codex Usage · Remaining quota"));
+        assert!(text.contains("5 h: 61%"));
+        assert!(!text.contains("5 h: 39%"));
     }
 }

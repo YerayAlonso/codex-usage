@@ -1,16 +1,46 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { quotaMarkup, usageColor } from "../src/quota.js";
+import { quotaMarkup, quotaTitle, usageColor } from "../src/quota.js";
 
 const languages = ["ca", "es", "en", "fr", "de", "it"];
 const dictionaries = Object.fromEntries(languages.map((locale) => [
   locale, JSON.parse(readFileSync(new URL(`../locales/${locale}.json`, import.meta.url), "utf8")),
 ]));
-const options = (locale = "ca") => ({
+const options = (locale = "ca", mode = "used") => ({
   locale,
+  mode,
   resetTime: () => "2 h",
   translate: (key, params = {}) => dictionaries[locale][key].replace(/\{(\w+)\}/g, (_, name) => params[name]),
+});
+test("remaining mode updates bar lengths, percentages, accessible labels and captions together", () => {
+  for (const locale of languages) {
+    const markup = quotaMarkup({ windows: [
+      { used: 39, minutes: 300, resetsAt: 1000 },
+      { used: 36, minutes: 10080, resetsAt: 2000 },
+    ] }, options(locale, "remaining"));
+    assert.ok(markup.includes("61<small>%</small>"));
+    assert.ok(markup.includes("64<small>%</small>"));
+    assert.ok(markup.includes('aria-valuenow="61"'));
+    assert.ok(markup.includes("width:61%"));
+    assert.ok(markup.includes("width:64%"));
+    assert.ok(markup.includes(dictionaries[locale].remaining));
+    assert.ok(markup.includes(dictionaries[locale]["mode.remaining"]));
+    assert.ok(!markup.includes("width:39%"));
+  }
+  assert.equal(quotaTitle("remaining"), "remaining");
+  assert.equal(quotaTitle("used"), "usedQuota");
+});
+test("switching display mode never reverses warning colors or countdowns", () => {
+  const usage = { windows: [{ used: 100, minutes: 300, resetsAt: 1000 }] };
+  const used = quotaMarkup(usage, options("en", "used"));
+  const remaining = quotaMarkup(usage, options("en", "remaining"));
+  assert.ok(used.includes("width:100%"));
+  assert.ok(remaining.includes("width:0%"));
+  assert.ok(used.includes("var(--danger)"));
+  assert.ok(remaining.includes("var(--danger)"));
+  assert.ok(used.includes("Resets in 2 h"));
+  assert.ok(remaining.includes("Resets in 2 h"));
 });
 
 test("panel percentages and bars both show used quota, without quota rings", () => {

@@ -10,8 +10,14 @@ used in another editor or app.
 
 ## Features
 
-- **Tray rings:** outer ring = remaining five-hour quota; inner ring = remaining weekly quota.
-- **Tooltip and panel:** used percentages, usage bars, and reset countdowns.
+- **Tray arcs:** shorter upper arcs = five-hour limit; longer lower arcs = weekly limit,
+  with a visible gap between the two halves.
+- Each half has a **thick quota arc** and a **thin time-until-reset arc**.
+- A persistent **Remaining / Used** toggle changes quota arcs, panel bars, percentages,
+  accessible labels, and tooltip titles together. Used is the default.
+- A **red center dot** means a known limit is exhausted (zero remaining quota),
+  regardless of display mode. Zero usage is not an exhaustion warning.
+- **Tooltip and panel:** selected quota percentages, usage bars, and reset countdowns.
 - Usage data refreshes every five minutes without keeping a window open.
 - Three compact views: Usage, Settings, and paginated Activity.
 - Optional minimal prompt every five hours, with manual execution available.
@@ -104,6 +110,13 @@ it does not create or publish a release.
 
 ## Settings and safety
 
+The header's **Remaining / Used** switch saves immediately, independently of any
+unsaved settings edits. The thin clock arcs always mean **time remaining until
+reset**, even in Used mode. Unknown or expired data is not displayed as a fresh
+zero; an amber center marks stale/unknown data instead of a false exhaustion.
+The tray is redrawn once per minute without animation or extra quota requests;
+account reads remain on the five-minute schedule.
+
 Choose a language, toggle the five-hour cycle, and optionally enable launch at
 sign-in. Advanced settings contain the model and an optional absolute path to Codex.
 Leave the executable path empty for auto-detection. On Windows, use `codex.exe`,
@@ -172,7 +185,8 @@ and never spend quota or credits. The installed-CLI integration test is ignored 
 default and is read-only; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 The repository includes a mocked browser layout regression test across all six
-languages and five viewport sizes. See the contributing guide for how to run it.
+languages, both display modes, and five viewport sizes. See the contributing guide
+for how to run it.
 
 CI is configured for Windows, macOS, and Linux. This does not replace hands-on
 testing of each system's tray, focus behavior, autostart, and webview lifecycle.

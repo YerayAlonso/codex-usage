@@ -54,9 +54,10 @@ console:
 await (await import("/layout.browser.mjs")).checkLayout()
 ```
 
-The test uses isolated, mocked IPC frames and should report **30 passed, no
+The test uses isolated, mocked IPC frames and should report **60 passed, no
 failures**. It checks every card's inner padding boundary, the prompt note,
-scrollbars, and expanded settings at five viewport sizes for six languages.
+scrollbars, and expanded settings at five viewport sizes for six languages and both
+quota display modes. It also checks that changing mode does not save unrelated edits.
 The helper is never included in production assets.
 
 Also check empty data, errors/stale data, exhausted quota, unknown credits, and a
@@ -82,9 +83,10 @@ credentials, or account IDs. Never change it into an automatic reset test.
 | `src-tauri/src/app.rs` | App state, commands, scheduling, reset safety |
 | `src-tauri/src/codex.rs` | Bounded, short-lived Codex subprocesses and protocol |
 | `src-tauri/src/storage.rs` | Persistent state, migration, log rotation/redaction |
-| `src-tauri/src/tray.rs` | Remaining-quota tray rings, tooltip, native window/menu |
+| `src-tauri/src/indicator.rs` | Quota/time arc geometry, rasterization, exhaustion/stale markers |
+| `src-tauri/src/tray.rs` | Mode-aware tooltip, native window/menu |
 | `src-tauri/src/i18n.rs`, `locales/` | Shared translations |
-| `src/` | Framework-free panel; used-quota bars and percentages |
+| `src/` | Framework-free panel; mode-aware quota bars and percentages |
 | `test/` | Offline frontend tests and browser layout regression |
 | `scripts/` | Frontend build and metadata checks |
 
