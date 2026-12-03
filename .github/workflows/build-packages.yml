@@ -49,6 +49,23 @@ jobs:
       - run: npm test
       - name: Build unsigned installers
         run: npm run build -- --bundles "${{ inputs.platform == 'windows' && 'nsis' || inputs.platform == 'macos' && 'app,dmg' || 'deb,appimage' }}"
+      - name: Test Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $release = 'src-tauri/target/release'
+          $installer = Get-ChildItem "$release/bundle/nsis" -Filter '*-setup.exe' -File |
+            Select-Object -First 1
+          if (!$installer) { throw 'No NSIS installer was produced.' }
+          $installDir = Join-Path $env:RUNNER_TEMP 'codex-usage-install-test'
+          $process = Start-Process -FilePath $installer.FullName -ArgumentList '/S', "/D=$installDir" `
+            -WindowStyle Hidden -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Installer exited with code $($process.ExitCode)." }
+          $installed = Join-Path $installDir 'codex-usage.exe'
+          $expected = (Get-FileHash -LiteralPath "$release/codex-usage.exe" -Algorithm SHA256).Hash
+          if ((Get-FileHash -LiteralPath $installed -Algorithm SHA256).Hash -ne $expected) {
+            throw 'The installed executable differs from the built executable.'
+          }
       - name: Create SHA-256 manifest
         shell: pwsh
         run: |
