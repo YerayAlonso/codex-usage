@@ -7,6 +7,7 @@ mod indicator;
 mod model;
 mod storage;
 mod tray;
+mod updates;
 
 use std::sync::Arc;
 use tauri::Manager;
@@ -27,6 +28,7 @@ fn main() {
         }))
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
+        .manage(updates::Updates::default())
         .invoke_handler(tauri::generate_handler![
             app::get_state,
             app::refresh_usage,
@@ -37,8 +39,15 @@ fn main() {
             app::set_autostart,
             app::open_logs,
             app::close_panel,
+            updates::updates_enabled,
+            updates::check_for_updates,
         ])
         .setup(|app| {
+            let updates_enabled = updates::enabled(app.handle());
+            if updates_enabled {
+                app.handle()
+                    .plugin(tauri_plugin_updater::Builder::new().build())?;
+            }
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             let directory = app.path().app_data_dir()?;
@@ -52,6 +61,9 @@ fn main() {
             app.manage(state.clone());
             tray::setup(app.handle(), &state.snapshot())?;
             state.log("info", "@log.started");
+            if updates_enabled {
+                tauri::async_runtime::spawn(updates::schedule(app.handle().clone(), state.clone()));
+            }
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(app::scheduler(handle, state));
             if std::env::args().any(|arg| arg == "--show") {

@@ -1,4 +1,11 @@
 {
+  "checkUpdates": "Buscar actualizaciones",
+  "checkingUpdates": "Buscando actualizaciones…",
+  "upToDate": "Codex Usage está al día.",
+  "error.updateUnavailable": "Las actualizaciones no están disponibles para esta instalación.",
+  "error.updateBusy": "Ya hay una búsqueda de actualizaciones en curso.",
+  "error.update": "No se pudo actualizar Codex Usage: {detail}",
+  "log.updateInstall": "Instalando Codex Usage {version}.",
   "tagline": "Tu cuota, de un vistazo.",
   "usageTab": "Uso",
   "settingsTab": "Configuración",

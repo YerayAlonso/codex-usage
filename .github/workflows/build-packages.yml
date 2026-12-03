@@ -1,6 +1,6 @@
 name: Build packages
 
-# Explicitly manual: no tags, release creation, signing secrets, or live Codex requests.
+# Explicitly manual: this workflow does not create tags or publish releases.
 on:
   workflow_dispatch:
     inputs:
@@ -10,6 +10,10 @@ on:
         required: true
         default: windows
         options: [windows, macos, linux]
+      signed_updates:
+        description: Sign updater packages and generate a manifest (run on the release tag)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -20,7 +24,7 @@ concurrency:
 
 jobs:
   package:
-    name: Unsigned packages / ${{ inputs.platform }}
+    name: Packages / ${{ inputs.platform }}
     runs-on: ${{ inputs.platform == 'windows' && 'windows-latest' || inputs.platform == 'macos' && 'macos-latest' || 'ubuntu-24.04' }}
     timeout-minutes: 45
     steps:
@@ -48,7 +52,22 @@ jobs:
       - run: npm run check:project
       - run: npm test
       - name: Build unsigned installers
+        if: ${{ !inputs.signed_updates }}
         run: npm run build -- --bundles "${{ inputs.platform == 'windows' && 'nsis' || inputs.platform == 'macos' && 'app,dmg' || 'deb,appimage' }}"
+      - name: Configure updater for the release tag
+        if: inputs.signed_updates
+        env:
+          TAURI_UPDATER_PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
+        run: node scripts/package-updates.mjs config
+      - name: Build installers with signed updates
+        if: inputs.signed_updates
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npm run build -- --config src-tauri/target/updater.conf.json --bundles "${{ inputs.platform == 'windows' && 'nsis' || inputs.platform == 'macos' && 'app,dmg' || 'deb,appimage' }}"
+      - name: Generate the release update manifest
+        if: inputs.signed_updates
+        run: node scripts/package-updates.mjs manifest
       - name: Test Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
@@ -72,10 +91,13 @@ jobs:
         run: |
           $bundle = (Resolve-Path 'src-tauri/target/release/bundle').Path
           $files = Get-ChildItem -LiteralPath $bundle -Recurse -File |
-            Where-Object { $_.Extension -in '.exe', '.msi', '.dmg', '.deb', '.rpm', '.AppImage' }
+            Where-Object {
+              $_.Extension -in '.exe', '.msi', '.dmg', '.deb', '.rpm', '.AppImage', '.sig' -or
+              $_.Name -like '*.app.tar.gz' -or $_.Name -like 'latest-*.json'
+            }
           if (!$files) { throw 'No installers were produced.' }
           $lines = $files | Sort-Object FullName | ForEach-Object {
-            $relative = [IO.Path]::GetRelativePath($bundle, $_.FullName).Replace('\', '/')
+            $relative = [IO.Path]::GetRelativePath($bundle, $_.FullName).Replace([IO.Path]::DirectorySeparatorChar, [char]'/')
             '{0}  {1}' -f (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $relative
           }
           [IO.File]::WriteAllText(
@@ -95,4 +117,7 @@ jobs:
             src-tauri/target/release/bundle/deb/*.deb
             src-tauri/target/release/bundle/rpm/*.rpm
             src-tauri/target/release/bundle/appimage/*.AppImage
+            src-tauri/target/release/bundle/macos/*.app.tar.gz
+            src-tauri/target/release/bundle/*/*.sig
+            src-tauri/target/release/bundle/latest-*.json
             src-tauri/target/release/bundle/SHA256SUMS.txt

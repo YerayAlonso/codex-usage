@@ -1,4 +1,11 @@
 {
+  "checkUpdates": "Nach Updates suchen",
+  "checkingUpdates": "Suche nach Updates …",
+  "upToDate": "Codex Usage ist auf dem neuesten Stand.",
+  "error.updateUnavailable": "Für diese Installation sind keine Updates verfügbar.",
+  "error.updateBusy": "Es wird bereits nach Updates gesucht.",
+  "error.update": "Codex Usage konnte nicht aktualisiert werden: {detail}",
+  "log.updateInstall": "Codex Usage {version} wird installiert.",
   "tagline": "Dein Kontingent auf einen Blick.",
   "usageTab": "Verbrauch",
   "settingsTab": "Einstellungen",

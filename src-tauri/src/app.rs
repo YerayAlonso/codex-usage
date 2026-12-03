@@ -113,12 +113,15 @@ impl AppState {
         Ok(())
     }
 
-    fn begin(&self, app: &AppHandle, operation: &str) -> Result<OwnedMutexGuard<()>, String> {
-        let guard = self
-            .gate
+    pub fn try_operation(&self) -> Result<OwnedMutexGuard<()>, String> {
+        self.gate
             .clone()
             .try_lock_owned()
-            .map_err(|_| "@error.busy".to_string())?;
+            .map_err(|_| "@error.busy".into())
+    }
+
+    fn begin(&self, app: &AppHandle, operation: &str) -> Result<OwnedMutexGuard<()>, String> {
+        let guard = self.try_operation()?;
         self.inner.lock().unwrap().busy = Some(operation.into());
         self.publish(app);
         Ok(guard)
@@ -368,11 +371,7 @@ pub fn save_settings(
     settings: Settings,
 ) -> Result<(), String> {
     settings.validate()?;
-    let _guard = state
-        .gate
-        .clone()
-        .try_lock_owned()
-        .map_err(|_| "@error.busy")?;
+    let _guard = state.try_operation()?;
     {
         let mut inner = state.inner.lock().unwrap();
         let mut disk = inner.disk.clone();

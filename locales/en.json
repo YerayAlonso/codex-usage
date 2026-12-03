@@ -1,4 +1,11 @@
 {
+  "checkUpdates": "Check for updates",
+  "checkingUpdates": "Checking for updates…",
+  "upToDate": "Codex Usage is up to date.",
+  "error.updateUnavailable": "Updates are unavailable for this installation.",
+  "error.updateBusy": "An update check is already in progress.",
+  "error.update": "Could not update Codex Usage: {detail}",
+  "log.updateInstall": "Installing Codex Usage {version}.",
   "tagline": "Your quota, at a glance.",
   "usageTab": "Usage",
   "settingsTab": "Settings",

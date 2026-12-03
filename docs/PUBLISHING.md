@@ -54,3 +54,39 @@ GitHub repository, make a commit, push code, or publish a release.
 - Explain unsigned-package warnings and clearly label unverified platform builds.
 - Create a GitHub release and attach the tested packages and checksums manually.
   Neither the CI nor packaging workflow publishes a release automatically.
+
+## Automatic updates
+
+The first release with the updater must be installed manually by users on 0.3.1
+or earlier. Signed update builds support Windows (NSIS), macOS (app bundle), and
+Linux (AppImage). Update signatures are independent of Windows and macOS code signing.
+
+1. Generate a Tauri signing key once. Keep the private key and its password backed
+   up securely. The same key signs subsequent releases so installed apps can verify them.
+
+   ```sh
+   npm run tauri -- signer generate --write-keys /path/outside/repository/updater.key
+   ```
+
+   In GitHub Actions settings, set the repository variable `TAURI_UPDATER_PUBLIC_KEY`
+   to the contents of `updater.key.pub`. Set the repository secret
+   `TAURI_SIGNING_PRIVATE_KEY` to the contents of `updater.key` and, if set, store its
+   password as the secret `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+
+2. Dispatch **Build packages** on the exact `v<version>` tag with signed updates enabled.
+   Repeat for each platform being released. Each run produces an installer, its
+   updater signature, and a `latest-<platform>-<architecture>.json` manifest.
+
+   ```sh
+   gh workflow run build-packages.yml --ref v0.3.2 -f platform=windows -f signed_updates=true
+   ```
+
+3. Attach each manifest, the exact asset named by its URL, and the installer and
+   checksums to the draft release. Attach the `.sig` files if you want to make the
+   signatures available separately. Publish the release as latest after testing.
+   If a later stable release updates only some platforms, carry over the previous
+   manifests for the other platforms so their installed apps can still reach them.
+
+4. Verify an upgrade from the previous updater-enabled build. With the panel closed,
+   the first check runs after 30 seconds. **Settings → Check for updates** runs it
+   immediately. Verify that the app relaunches on the new version and keeps its settings.

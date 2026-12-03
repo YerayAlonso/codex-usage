@@ -37,6 +37,8 @@ i els esdeveniments històrics importats, poden conservar el seu idioma original
 - Restant / Utilitzat, des de la capçalera i independent de la resta de canvis pendents.
 - Enviar un prompt mínim després del pròxim reset de quota.
 - Iniciar amb la sessió (només en versions compilades).
+- **Cerca actualitzacions**, disponible a les versions publicades amb actualitzador.
+  L’app també cerca i instal·la versions noves en segon pla amb el panell tancat.
 - **Opcions avançades:** model i ruta absoluta opcional de l’executable de Codex.
   El camp buit activa la detecció automàtica. A Windows cal `codex.exe`, no `.cmd` o `.bat`.
 

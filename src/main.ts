@@ -27,6 +27,7 @@ let draft: Settings = { automation: false, model: "gpt-6-luna", codexPath: "", l
 let dirty = false;
 let localBusy = false;
 let modePending = false;
+let updatesEnabled = false;
 let view: View = "usage";
 let logPage = 0;
 let notice = "";
@@ -97,6 +98,7 @@ function shell() {
           </details>
           <button id="save" class="button primary full" type="submit">${html(t("save"))}</button>
         </form>
+        <button id="check-updates" class="text-button" type="button" hidden>${html(t("checkUpdates"))}</button>
         <p class="caption background-hint">${html(t("backgroundHint"))}</p>
       </section>
       <section id="view-activity" class="view activity-view" role="tabpanel" aria-labelledby="tab-activity" ${view !== "activity" ? "hidden" : ""}>
@@ -163,6 +165,8 @@ function render() {
   btn("reset").disabled = busy || !state?.usage?.accountId || stale(state?.usage, state?.error) ||
     (!state?.pendingReset && !(state?.usage?.credits != null && state.usage.credits > 0));
   for (const id of ["refresh", "execute", "save"]) btn(id).disabled = busy;
+  btn("check-updates").hidden = !updatesEnabled;
+  btn("check-updates").disabled = busy || dirty || modePending;
   for (const id of ["automation", "model", "codex-path", "autostart"]) input(id).disabled = busy;
   el<HTMLSelectElement>("language").disabled = busy;
   input("automation").checked = draft.automation;
@@ -276,6 +280,10 @@ function bind() {
     };
   }
   btn("refresh").onclick = () => void action("refresh_usage", undefined, "log.refreshed");
+  btn("check-updates").onclick = () => {
+    notify(t("checkingUpdates"));
+    void action("check_for_updates", undefined, "upToDate");
+  };
   btn("execute").onclick = async () => {
     if (await confirm("executeTitle", "executeBody", "executeConfirm")) await action("execute_prompt");
   };
@@ -293,6 +301,7 @@ function bind() {
   btn("detail-close").onclick = () => el<HTMLDialogElement>("detail").close();
   el("settings").oninput = () => {
     dirty = true;
+    btn("check-updates").disabled = true;
     draft = { language: el<HTMLSelectElement>("language").value, automation: input("automation").checked, model: input("model").value, codexPath: input("codex-path").value, displayMode: displayMode() };
   };
   el<HTMLSelectElement>("language").onchange = () => {
@@ -325,6 +334,8 @@ async function start() {
   if (!isNative) { notify(t("preview")); return; }
   await listen<Snapshot>("state-changed", (event) => acceptState(event.payload));
   acceptState(await invoke<Snapshot>("get_state"));
+  updatesEnabled = await invoke<boolean>("updates_enabled");
+  render();
   // No webview timer survives closing the panel.
   window.setInterval(() => render(), 30_000);
 }

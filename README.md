@@ -24,6 +24,8 @@ used in another editor or app.
 - Earned reset credits, expiration dates, and explicitly confirmed quota resets.
 - Persistent logs, bounded output, subprocess timeouts, and single-instance protection.
 - Optional launch at sign-in.
+- Release builds with update signing enabled check for newer versions automatically
+  while the panel is closed. **Settings → Check for updates** starts a check immediately.
 - English, Catalan, Spanish, French, German, and Italian; system-language detection
   with English as the fallback.
 
@@ -100,8 +102,9 @@ npm run build -- --bundles deb,appimage
 
 Packages are written to `src-tauri/target/release/bundle/`.
 The Windows executable is `src-tauri/target/release/codex-usage.exe`.
-End users do not need Node.js or Rust. Packages are currently unsigned; Windows
-SmartScreen or macOS Gatekeeper may warn about them.
+End users do not need Node.js or Rust. Windows SmartScreen or macOS Gatekeeper may
+warn about packages that lack platform code signing. See the [publishing guide](docs/PUBLISHING.md)
+for the release builds that enable automatic updates.
 
 Prebuilt binaries, when published, belong on the repository's
 [Releases page](https://github.com/YerayAlonso/codex-usage/releases), not in Git.
