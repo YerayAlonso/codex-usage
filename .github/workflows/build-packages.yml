@@ -61,10 +61,11 @@ jobs:
           $process = Start-Process -FilePath $installer.FullName -ArgumentList '/S', "/D=$installDir" `
             -WindowStyle Hidden -Wait -PassThru
           if ($process.ExitCode -ne 0) { throw "Installer exited with code $($process.ExitCode)." }
-          $installed = Join-Path $installDir 'codex-usage.exe'
-          $expected = (Get-FileHash -LiteralPath "$release/codex-usage.exe" -Algorithm SHA256).Hash
-          if ((Get-FileHash -LiteralPath $installed -Algorithm SHA256).Hash -ne $expected) {
-            throw 'The installed executable differs from the built executable.'
+          $installed = Get-Item -LiteralPath (Join-Path $installDir 'codex-usage.exe')
+          $expected = (Get-Content 'src-tauri/tauri.conf.json' -Raw | ConvertFrom-Json).version
+          # Tauri patches the bundled executable with installer-specific metadata.
+          if ($installed.VersionInfo.ProductVersion -ne $expected) {
+            throw "Installed version $($installed.VersionInfo.ProductVersion), expected $expected."
           }
       - name: Create SHA-256 manifest
         shell: pwsh
