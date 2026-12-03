@@ -99,7 +99,6 @@ function shell() {
           <button id="save" class="button primary full" type="submit">${html(t("save"))}</button>
         </form>
         <button id="check-updates" class="text-button" type="button" hidden>${html(t("checkUpdates"))}</button>
-        <p class="caption background-hint">${html(t("backgroundHint"))}</p>
       </section>
       <section id="view-activity" class="view activity-view" role="tabpanel" aria-labelledby="tab-activity" ${view !== "activity" ? "hidden" : ""}>
         <div class="row"><h2>${html(t("activityTab"))}</h2><button id="logs-folder" class="text-button">${html(t("logsFolder"))} ↗</button></div>

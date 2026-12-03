@@ -57,7 +57,6 @@
   "detect": "Detección automática",
   "pathHint": "Ruta absoluta opcional",
   "save": "Guardar configuración",
-  "backgroundHint": "Cuotas cada 5 min. Cerrar este panel libera el webview.",
   "logsFolder": "Abrir la carpeta de logs",
   "noActivity": "Todavía no hay actividad.",
   "previous": "Anterior",

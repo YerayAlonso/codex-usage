@@ -1,6 +1,6 @@
 {
   "name": "codex-usage",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "private": true,
   "description": "Lightweight Codex quota monitor for the system tray, built with Tauri and Rust.",
   "license": "MIT",

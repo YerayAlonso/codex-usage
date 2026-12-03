@@ -57,7 +57,6 @@
   "detect": "Détection automatique",
   "pathHint": "Chemin absolu facultatif",
   "save": "Enregistrer les réglages",
-  "backgroundHint": "Quotas toutes les 5 min. Fermer ce panneau libère sa webview.",
   "logsFolder": "Ouvrir les journaux",
   "noActivity": "Aucune activité.",
   "previous": "Précédent",

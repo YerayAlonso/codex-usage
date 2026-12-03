@@ -57,7 +57,6 @@
   "detect": "Detecció automàtica",
   "pathHint": "Ruta absoluta opcional",
   "save": "Desa la configuració",
-  "backgroundHint": "Quotes cada 5 min. Tancar aquest panell allibera el webview.",
   "logsFolder": "Obre la carpeta de logs",
   "noActivity": "Encara no hi ha activitat.",
   "previous": "Anterior",

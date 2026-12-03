@@ -57,7 +57,6 @@
   "detect": "Automatisch erkennen",
   "pathHint": "Optionaler absoluter Pfad",
   "save": "Einstellungen speichern",
-  "backgroundHint": "Kontingent alle 5 Min. Schließen gibt die Webview frei.",
   "logsFolder": "Protokollordner öffnen",
   "noActivity": "Noch keine Aktivität.",
   "previous": "Zurück",
