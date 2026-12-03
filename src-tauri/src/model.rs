@@ -2,7 +2,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-pub const FIVE_HOURS: u64 = 5 * 60 * 60;
 pub const POLL_INTERVAL: u64 = 5 * 60;
 pub const TRAY_INTERVAL: u64 = 60;
 
@@ -171,8 +170,36 @@ pub struct PendingReset {
 pub struct DiskState {
     pub settings: Settings,
     pub last_prompt_at: Option<u64>,
-    pub next_prompt_at: Option<u64>,
+    pub prompt_reset_at: Option<u64>,
     pub pending_reset: Option<PendingReset>,
+}
+
+impl DiskState {
+    pub fn record_prompt_reset(&mut self, usage: &Usage) {
+        let Some(last_prompt_at) = self.last_prompt_at else {
+            return;
+        };
+        // Keep the selected reset even if a later quota read has moved to the next window.
+        if self.prompt_reset_at.is_none() {
+            self.prompt_reset_at = usage
+                .windows
+                .iter()
+                .map(|window| window.resets_at)
+                .filter(|&reset| reset > usage.updated_at.max(last_prompt_at))
+                .min();
+        }
+    }
+
+    pub fn next_prompt_at(&self, timestamp: u64) -> Option<u64> {
+        if !self.settings.automation {
+            return None;
+        }
+        if self.last_prompt_at.is_none() {
+            return Some(timestamp);
+        }
+        // The API and local clock use whole seconds. Run strictly after the reset.
+        self.prompt_reset_at.and_then(|reset| reset.checked_add(1))
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -210,7 +237,8 @@ pub fn is_stale(usage: &Usage, timestamp: u64) -> bool {
 
 // At most one catch-up after sleep. The timestamp is persisted before starting a prompt.
 pub fn due(disk: &DiskState, timestamp: u64) -> bool {
-    disk.settings.automation && disk.next_prompt_at.is_none_or(|next| timestamp >= next)
+    disk.next_prompt_at(timestamp)
+        .is_some_and(|next| timestamp >= next)
 }
 
 #[cfg(test)]
@@ -268,11 +296,64 @@ mod tests {
         assert!(!due(&DiskState::default(), u64::MAX));
         let mut disk = DiskState::default();
         disk.settings.automation = true;
-        disk.next_prompt_at = Some(100);
-        assert!(!due(&disk, 99));
         assert!(due(&disk, 100));
-        disk.next_prompt_at = Some(100 + FIVE_HOURS);
-        assert!(!due(&disk, 101));
+    }
+
+    #[test]
+    fn cycle_runs_after_the_earliest_reported_reset_and_keeps_it_across_refreshes() {
+        let mut disk: DiskState = serde_json::from_value(json!({
+            "settings": {"automation": true},
+            "lastPromptAt": 100,
+            "nextPromptAt": 18100
+        }))
+        .unwrap();
+        assert_eq!(disk.next_prompt_at(101), None);
+        assert!(!due(&disk, 18100));
+
+        let mut usage = parse_usage(
+            &json!({"rateLimits": {
+                "primary": {"usedPercent": 10, "resetsAt": 500},
+                "secondary": {"usedPercent": 10, "resetsAt": 300}
+            }}),
+            101,
+        )
+        .unwrap();
+        disk.record_prompt_reset(&usage);
+        assert_eq!(disk.next_prompt_at(101), Some(301));
+        assert!(!due(&disk, 300));
+
+        usage.updated_at = 301;
+        usage.windows[1].resets_at = 1000;
+        disk.record_prompt_reset(&usage);
+        let loaded: DiskState =
+            serde_json::from_value(serde_json::to_value(&disk).unwrap()).unwrap();
+        assert!(due(&loaded, 301));
+        assert!(due(&loaded, 2000));
+    }
+
+    #[test]
+    fn cycle_waits_for_quota_with_a_future_reset() {
+        let mut disk = DiskState {
+            settings: Settings {
+                automation: true,
+                ..Default::default()
+            },
+            last_prompt_at: Some(100),
+            ..Default::default()
+        };
+        let mut usage = parse_usage(
+            &json!({"rateLimits": {
+                "primary": {"usedPercent": 10, "resetsAt": 101},
+                "secondary": {"usedPercent": 10}
+            }}),
+            101,
+        )
+        .unwrap();
+        disk.record_prompt_reset(&usage);
+        assert!(!due(&disk, 102));
+        usage.windows[0].resets_at = 400;
+        disk.record_prompt_reset(&usage);
+        assert_eq!(disk.next_prompt_at(102), Some(401));
     }
 
     #[test]

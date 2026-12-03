@@ -59,7 +59,7 @@ impl AppState {
                 .as_ref()
                 .map(|source| i18n::render(locale, source)),
             last_prompt_at: inner.disk.last_prompt_at,
-            next_prompt_at: inner.disk.next_prompt_at,
+            next_prompt_at: inner.disk.next_prompt_at(model::now()),
             pending_reset: inner.disk.pending_reset.is_some(),
             autostart: inner.autostart,
             logs: inner
@@ -148,20 +148,38 @@ impl AppState {
         model::parse_usage(&result, model::now())
     }
 
+    fn record_usage(&self, usage: Usage) -> Result<(), String> {
+        let mut inner = self.inner.lock().unwrap();
+        let mut disk = inner.disk.clone();
+        disk.record_prompt_reset(&usage);
+        inner.usage = Some(usage);
+        inner.error = None;
+        if disk.prompt_reset_at != inner.disk.prompt_reset_at {
+            self.storage.save(&disk)?;
+            inner.disk = disk;
+            self.wake.notify_one();
+        }
+        Ok(())
+    }
+
     pub async fn refresh(&self, app: &AppHandle) -> Result<(), String> {
         let _guard = self.begin(app, "@operation.refresh")?;
-        let result = self.fetch_usage().await.map(|usage| {
-            let mut inner = self.inner.lock().unwrap();
-            inner.usage = Some(usage);
-            inner.error = None;
-            "@log.refreshed".to_string()
-        });
+        let result = self
+            .fetch_usage()
+            .await
+            .and_then(|usage| self.record_usage(usage))
+            .map(|()| "@log.refreshed".to_string());
         self.finish(app, &result);
         result.map(|_| ())
     }
 
-    pub async fn run_prompt(&self, app: &AppHandle) -> Result<(), String> {
+    async fn run_prompt(&self, app: &AppHandle, automatic: bool) -> Result<(), String> {
         let _guard = self.begin(app, "@operation.prompt")?;
+        if automatic && !model::due(&self.inner.lock().unwrap().disk, model::now()) {
+            self.inner.lock().unwrap().busy = None;
+            self.publish(app);
+            return Ok(());
+        }
         let result = self.prompt_inner(app).await;
         self.finish(app, &result);
         result.map(|_| ())
@@ -174,11 +192,8 @@ impl AppState {
             disk.settings.validate()?;
             let timestamp = model::now();
             disk.last_prompt_at = Some(timestamp);
-            disk.next_prompt_at = disk
-                .settings
-                .automation
-                .then_some(timestamp + model::FIVE_HOURS);
-            // Reserve the slot durably before the network call, including failed attempts.
+            disk.prompt_reset_at = None;
+            // Persist the attempt before sending so a restart waits for quota data.
             self.storage.save(&disk)?;
             inner.disk = disk;
             inner.disk.settings.clone()
@@ -189,16 +204,13 @@ impl AppState {
         );
         self.publish(app);
         let result = codex::prompt(&settings, &self.storage.directory.join("workspace")).await;
-        match self.fetch_usage().await {
-            Ok(usage) => {
-                let mut inner = self.inner.lock().unwrap();
-                inner.usage = Some(usage);
-                inner.error = None;
-            }
-            Err(error) => {
-                self.inner.lock().unwrap().error = Some(error.clone());
-                self.log("error", &i18n::detail("error.followup", error));
-            }
+        if let Err(error) = self
+            .fetch_usage()
+            .await
+            .and_then(|usage| self.record_usage(usage))
+        {
+            self.inner.lock().unwrap().error = Some(error.clone());
+            self.log("error", &i18n::detail("error.followup", error));
         }
         result
     }
@@ -337,7 +349,7 @@ pub async fn execute_prompt(
     app: AppHandle,
     state: tauri::State<'_, Arc<AppState>>,
 ) -> Result<(), String> {
-    state.run_prompt(&app).await
+    state.run_prompt(&app, false).await
 }
 
 #[tauri::command]
@@ -364,20 +376,10 @@ pub fn save_settings(
     {
         let mut inner = state.inner.lock().unwrap();
         let mut disk = inner.disk.clone();
-        let was_enabled = disk.settings.automation;
         let display_mode = disk.settings.display_mode;
         disk.settings = settings;
         // The independently saved header toggle owns this preference.
         disk.settings.display_mode = display_mode;
-        if !disk.settings.automation {
-            disk.next_prompt_at = None;
-        } else if !was_enabled || disk.next_prompt_at.is_none() {
-            disk.next_prompt_at = Some(
-                disk.last_prompt_at
-                    .map(|last| last + model::FIVE_HOURS)
-                    .unwrap_or(model::now()),
-            );
-        }
         state.storage.save(&disk)?;
         inner.disk = disk;
     }
@@ -448,22 +450,17 @@ pub async fn scheduler(app: AppHandle, state: Arc<AppState>) {
         }
         let run = model::due(&state.inner.lock().unwrap().disk, model::now());
         if run {
-            let _ = state.run_prompt(&app).await;
+            let _ = state.run_prompt(&app, true).await;
         }
         let timestamp = model::now();
-        let next_prompt = {
-            let inner = state.inner.lock().unwrap();
-            if inner.disk.settings.automation {
-                inner.disk.next_prompt_at.unwrap_or(timestamp)
-            } else {
-                u64::MAX
-            }
-        };
+        let next_prompt = state.inner.lock().unwrap().disk.next_prompt_at(timestamp);
         let delay = next_poll
-            .min(next_prompt)
+            .min(next_prompt.unwrap_or(u64::MAX))
             .min(next_tray)
             .saturating_sub(timestamp)
-            .clamp(15, model::POLL_INTERVAL);
+            .min(model::POLL_INTERVAL);
+        // Back off only when a deadline is already due and the operation could not run.
+        let delay = if delay == 0 { 15 } else { delay };
         tokio::select! {
             _ = tokio::time::sleep(std::time::Duration::from_secs(delay)) => {},
             _ = state.wake.notified() => {},
@@ -486,7 +483,7 @@ mod tests {
                 language: "en".into(),
                 ..Default::default()
             },
-            next_prompt_at: Some(12345),
+            prompt_reset_at: Some(12345),
             pending_reset: Some(PendingReset {
                 account_id: "test".into(),
                 key: "keep-this-key".into(),
@@ -498,7 +495,7 @@ mod tests {
         state.change_display_mode(DisplayMode::Remaining).unwrap();
         let loaded = state.storage.load().unwrap();
         assert_eq!(loaded.settings.display_mode, DisplayMode::Remaining);
-        assert_eq!(loaded.next_prompt_at, Some(12345));
+        assert_eq!(loaded.prompt_reset_at, Some(12345));
         assert_eq!(loaded.pending_reset.unwrap().key, "keep-this-key");
         assert_eq!(state.snapshot().busy.as_deref(), Some("Reading quota…"));
         std::fs::remove_dir_all(directory).unwrap();

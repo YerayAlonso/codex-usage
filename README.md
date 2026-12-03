@@ -117,7 +117,7 @@ zero; an amber center marks stale/unknown data instead of a false exhaustion.
 The tray is redrawn once per minute without animation or extra quota requests;
 account reads remain on the five-minute schedule.
 
-Choose a language, toggle the five-hour cycle, and optionally enable launch at
+Choose a language, toggle the prompt cycle, and optionally enable launch at
 sign-in. Advanced settings contain the model and an optional absolute path to Codex.
 Leave the executable path empty for auto-detection. On Windows, use `codex.exe`,
 not a `.cmd` or `.bat` wrapper.
@@ -134,11 +134,13 @@ These are three different operations:
 | Run a prompt | Sends `Responde solo: OK`; **may use generation quota**, but does not reset limits or spend a reset credit. |
 | Reset quota | Consumes a real earned reset credit for eligible limits, after explicit confirmation. |
 
-The app never spends reset credits automatically. Enabling the cycle may send a
-prompt immediately if no recent attempt is recorded. Later attempts are scheduled
-five hours from the start of the last attempt, including failed attempts. After
-sleep or restart, at most one missed attempt is run. The app must be running in a
-signed-in desktop session; no Windows scheduled task or background service is needed.
+The app never spends reset credits automatically. Enabling the cycle sends a
+prompt immediately if no attempt is recorded. After each attempt, the app reads
+the account limits and schedules the next prompt just after the earliest future
+reset reported by Codex. If the reset time is unavailable, the cycle waits for a
+subsequent quota read. After sleep or restart, at most one missed attempt is run.
+The app must be running in a signed-in desktop session. No Windows scheduled task
+or background service is needed.
 
 Before a reset, the app refreshes availability and checks the account. An
 idempotency key is persisted **before** submitting the request and retained on

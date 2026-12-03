@@ -35,7 +35,7 @@ i els esdeveniments històrics importats, poden conservar el seu idioma original
 
 - Idioma.
 - Restant / Utilitzat, des de la capçalera i independent de la resta de canvis pendents.
-- Enviar un prompt mínim cada 5 hores.
+- Enviar un prompt mínim després del pròxim reset de quota.
 - Iniciar amb la sessió (només en versions compilades).
 - **Opcions avançades:** model i ruta absoluta opcional de l’executable de Codex.
   El camp buit activa la detecció automàtica. A Windows cal `codex.exe`, no `.cmd` o `.bat`.
@@ -58,10 +58,12 @@ La icona es redibuixa una vegada per minut per actualitzar els arcs de temps,
 sense animacions ni consultes addicionals a Codex. Les quotes es llegeixen cada 5 minuts.
 «Surt», al menú de safata, tanca tota l’app.
 
-Les peticions es programen cada 5 hores des de l’inici de l’últim intent, fins i tot
-si falla. La programació es desa abans de la petició. Després d’una suspensió o
-reinici es fa com a màxim un intent pendent, no tots els perduts. No hi ha
-reintents ràpids que puguin gastar quota inesperadament.
+Si encara no s’ha registrat cap intent, el cicle envia el primer prompt quan
+s’activa. Després de cada intent, l’app consulta la quota i desa l’hora del
+primer reset futur que indica Codex. El prompt següent s’envia un cop passada
+aquesta hora. Si encara no es coneix l’hora del reset, el cicle espera una altra
+consulta de quota. Després d’una suspensió o d’un reinici, es fa com a màxim un
+intent pendent.
 
 - Temps màxim de protocol: 25 s; prompt: 120 s.
 - Operacions serialitzades i una sola instància de l’app.
