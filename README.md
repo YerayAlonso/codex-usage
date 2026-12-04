@@ -1,8 +1,21 @@
-# Codex Usage
+<p align="center">
+  <img src="src/logo.svg" width="104" height="104" alt="">
+</p>
+<h1 align="center">Codex Usage</h1>
+<p align="center"><strong>A lightweight Codex quota monitor that lives in your system tray.</strong></p>
+<p align="center">
+  <a href="https://github.com/YerayAlonso/codex-usage/releases">↓ Releases</a> ·
+  <a href="docs/README.ca.md">🌐 Català</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a> ·
+  <a href="SECURITY.md">Security</a> ·
+  <a href="LICENSE">MIT license</a>
+</p>
 
-**A lightweight Codex quota monitor that lives in your system tray.**
-
-[Català](docs/README.ca.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE)
+<p align="center">
+  <img src="docs/images/usage-en.png" width="460" alt="Usage panel showing five-hour and weekly quota bars, reset countdowns, and two reset credits">
+  <br>
+  <em>Usage panel with sample data</em>
+</p>
 
 Experimental, unofficial desktop app. Not affiliated with OpenAI or the Codex team.
 It uses the account signed in to **Codex CLI**, which may differ from an account
@@ -10,24 +23,24 @@ used in another editor or app.
 
 ## Features
 
-- **Tray arcs:** shorter upper arcs = five-hour limit; longer lower arcs = weekly limit,
-  with a visible gap between the two halves.
-- Each half has a **thick quota arc** and a **thin time-until-reset arc**.
-- A persistent **Remaining / Used** toggle changes quota arcs, panel bars, percentages,
+- 📊 **Quota at a glance.** The short upper tray arcs show the five-hour limit.
+  The longer lower arcs show the weekly limit, with a visible gap between the
+  two halves. In each pair, the thick arc shows quota and the thin arc shows time
+  until reset. A red center dot marks an exhausted limit in either display mode.
+- ⏱️ **Live usage.** The tooltip shows percentages and reset countdowns, and the
+  panel adds usage bars. Data refreshes every five minutes with the panel closed.
+  The persistent **Remaining / Used** switch updates arcs, bars, percentages,
   accessible labels, and tooltip titles together. Used is the default.
-- A **red center dot** means a known limit is exhausted (zero remaining quota),
-  regardless of display mode. Zero usage is not an exhaustion warning.
-- **Tooltip and panel:** selected quota percentages, usage bars, and reset countdowns.
-- Usage data refreshes every five minutes without keeping a window open.
-- Three compact views: Usage, Settings, and paginated Activity.
-- Optional minimal prompt every five hours, with manual execution available.
-- Earned reset credits, expiration dates, and explicitly confirmed quota resets.
-- Persistent logs, bounded output, subprocess timeouts, and single-instance protection.
-- Optional launch at sign-in.
-- Release builds with update signing enabled check for newer versions automatically
-  while the panel is closed. **Settings → Check for updates** starts a check immediately.
-- English, Catalan, Spanish, French, German, and Italian; system-language detection
-  with English as the fallback.
+- 🔄 **Prompt cycle and reset credits.** Run a minimal prompt manually or enable
+  the optional five-hour cycle. See earned credits and their expiration dates in
+  the panel and explicitly confirm quota resets.
+- 🛠️ **Desktop controls.** Switch between Usage, Settings, and paginated Activity.
+  The app keeps persistent logs, bounds subprocess output and runtime, and runs as
+  a single instance. Launch at sign-in is optional. Release builds with update
+  signing enabled check for updates with the panel closed. Run a check immediately
+  from **Settings → Check for updates**.
+- 🌐 **Six languages.** English, Catalan, Spanish, French, German, and Italian.
+  The app detects the system language and uses English as the fallback.
 
 The resident part is **Rust**. The TypeScript/CSS panel has no UI framework and is
 created only when opened, then destroyed when closed. Tauri uses the system webview:

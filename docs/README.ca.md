@@ -1,13 +1,23 @@
-# Codex Usage
+<p align="center">
+  <img src="../src/logo.svg" width="104" height="104" alt="">
+</p>
+<h1 align="center">Codex Usage</h1>
+<p align="center"><strong>Monitor lleuger de quota de Codex per a la safata del sistema.</strong></p>
+<p align="center">
+  <a href="https://github.com/YerayAlonso/codex-usage/releases">↓ Versions</a> ·
+  <a href="../README.md">🌐 English</a> ·
+  <a href="../LICENSE">Llicència MIT</a>
+</p>
 
-[English](../README.md) · **Català**
-
-Monitor lleuger de quota de Codex per a la safata del sistema, amb **Tauri 2 + Rust**.
-Sense Electron, Chromium inclòs, Node resident ni framework de frontend.
+<p align="center">
+  <img src="images/usage-ca.png" width="460" alt="Panell de consum amb les barres de quota de cinc hores i setmanal, el temps fins al reinici i dos crèdits de restabliment">
+  <br>
+  <em>Panell de consum amb dades de mostra</em>
+</p>
 
 ## Ús
 
-- **Arcs superiors, més curts:** límit de 5 hores. **Inferiors, més llargs:** setmanal.
+- 📊 **Arcs superiors, més curts:** límit de 5 hores. **Inferiors, més llargs:** setmanal.
   Les dues meitats queden separades per un espai visible.
 - Cada meitat té un **arc gruixut de quota** i un **arc fi de temps fins al reset**.
 - El selector **Restant / Utilitzat** de la capçalera canvia coherentment els arcs
@@ -17,14 +27,14 @@ Sense Electron, Chromium inclòs, Node resident ni framework de frontend.
 - Un **punt vermell central** indica que algun límit conegut té la quota restant
   esgotada. Un 0% utilitzat no activa aquest avís. Un punt ambre indica dades
   antigues o desconegudes, sense inventar un zero ni un restabliment.
-- Clic a la icona: panell. Clic dret: menú natiu.
+- 🖱️ **Safata del sistema.** Un clic a la icona obre el panell i un clic dret obre el menú natiu.
 - Tres pestanyes: **Consum, Configuració i Activitat**.
 - Finestra compacta de 460 × 600 punts, ajustada a l’àrea útil del monitor i al DPI.
   Només hi ha la creu nativa del sistema. Escape també tanca el panell.
 - Sense scroll: historial paginat i detalls llargs dividits en pàgines completes.
-- Consultes de quota cada 5 minuts, també amb el panell tancat.
-- Català, castellà, anglès, francès, alemany i italià. Detecció de l’idioma del sistema
-  amb anglès com a alternativa. L’idioma es pot seleccionar i desar a Configuració;
+- ⏱️ **Actualització automàtica.** Consultes de quota cada 5 minuts, també amb el panell tancat.
+- 🌐 **Sis idiomes.** Català, castellà, anglès, francès, alemany i italià. Detecció
+  de l’idioma del sistema amb anglès com a alternativa. L’idioma es pot seleccionar i desar a Configuració;
   també s’aplica al menú de safata, les dates, els errors i els esdeveniments nous.
 
 La sessió és la de **Codex CLI**, que ha d’estar instal·lat i connectat a ChatGPT.
@@ -52,8 +62,9 @@ requereix confirmació. No es gasten crèdits automàticament.
 
 ## Consum i fiabilitat
 
-El procés resident només manté el nucli Rust, dos treballadors asíncrons,
-temporitzadors i l’estat. El webview es crea en obrir el panell i es **destrueix**
+L’app està feta amb **Tauri 2 i Rust**. Sense Electron, Chromium inclòs, Node
+resident ni framework de frontend. El procés resident només manté el nucli Rust,
+dos treballadors asíncrons, temporitzadors i l’estat. El webview es crea en obrir el panell i es **destrueix**
 en tancar-lo. No hi ha animacions ni bucles de consulta contínua.
 Codex només s’executa durant les operacions i després es tanca.
 La icona es redibuixa una vegada per minut per actualitzar els arcs de temps,
